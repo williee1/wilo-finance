@@ -123,6 +123,7 @@ export function useWilo(notify: Notify, onAutoRecorded: (n: number) => void) {
     if (safeGet(DEMO_FLAG) === "1") {
       let stored: DataState | null = null;
       try { stored = JSON.parse(safeGet(DEMO_KEY) || "null"); } catch { stored = null; }
+      if (!stored?.accounts?.length) stored = null;
       setData({ ...emptyData(), ...(stored || demoSeed()) });
       setProfile({ id: "demo", display_name: null, currency: "IDR" });
       setDemo(true);
@@ -184,10 +185,11 @@ export function useWilo(notify: Notify, onAutoRecorded: (n: number) => void) {
   }, [loadTables, session?.user, supabase]);
 
   useEffect(() => {
+    if (!booted) return; // wait until the saved session/demo state is known, or a refresh would wipe the demo
     if (session?.user && !demo) { reload(); }
     if (!session && !demo) { setProfile(null); setData(emptyData()); recurringRan.current = false; setDataReady(false); setIsAdmin(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user?.id, demo]);
+  }, [session?.user?.id, demo, booted]);
 
   /** Payment set-up (manual instructions, Midtrans on/off) and the admin flag */
   const loadBilling = useCallback(async () => {
@@ -275,6 +277,7 @@ export function useWilo(notify: Notify, onAutoRecorded: (n: number) => void) {
   const startDemo = useCallback(() => {
     let stored: DataState | null = null;
     try { stored = JSON.parse(safeGet(DEMO_KEY) || "null"); } catch { stored = null; }
+    if (!stored?.accounts?.length) stored = null;
     setData({ ...emptyData(), ...(stored || demoSeed()) });
     setProfile({ id: "demo", display_name: null, currency: "IDR" });
     recurringRan.current = false;
