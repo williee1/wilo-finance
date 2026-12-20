@@ -167,3 +167,38 @@ create index if not exists transactions_account_idx on public.transactions(accou
 create index if not exists transactions_category_idx on public.transactions(category_id);
 create index if not exists budgets_user_month_idx on public.budgets(user_id, period_month);
 create index if not exists goals_user_idx on public.savings_goals(user_id);
+
+-- ============ WILO v2 additions ============
+-- Transfers between a user's own accounts (e.g. BCA -> GoPay)
+create table if not exists public.transfers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  from_account_id uuid not null references public.accounts(id) on delete cascade,
+  to_account_id uuid not null references public.accounts(id) on delete cascade,
+  amount numeric(18,2) not null check (amount > 0),
+  occurred_at timestamptz not null default now(),
+  note text,
+  created_at timestamptz not null default now(),
+  check (from_account_id <> to_account_id)
+);
+alter table public.transfers enable row level security;
+drop policy if exists transfers_select_own on public.transfers;
+drop policy if exists transfers_insert_own on public.transfers;
+drop policy if exists transfers_update_own on public.transfers;
+drop policy if exists transfers_delete_own on public.transfers;
+create policy transfers_select_own on public.transfers for select to authenticated using (auth.uid() = user_id);
+create policy transfers_insert_own on public.transfers for insert to authenticated with check (auth.uid() = user_id);
+create policy transfers_update_own on public.transfers for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy transfers_delete_own on public.transfers for delete to authenticated using (auth.uid() = user_id);
+create index if not exists transfers_user_date_idx on public.transfers(user_id, occurred_at desc);
+create index if not exists transfers_from_idx on public.transfers(from_account_id);
+create index if not exists transfers_to_idx on public.transfers(to_account_id);
+
+-- Remember each user's language
+alter table public.profiles add column if not exists language text not null default 'id' check (language in ('id','en'));
+
+create index if not exists bills_user_idx on public.bills(user_id, due_date);
+create index if not exists recurring_user_idx on public.recurring_transactions(user_id, next_run);
+
+-- The signup trigger function should not be callable through the API
+revoke execute on function public.handle_new_user() from anon, authenticated, public;

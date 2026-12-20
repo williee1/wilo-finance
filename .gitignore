@@ -1,4 +1,8 @@
 node_modules
 .next
 .env.local
+.env*.local
 out
+.DS_Store
+*.rtf
+tsconfig.tsbuildinfo

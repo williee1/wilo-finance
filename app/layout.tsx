@@ -1,9 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "WILO — Personal Finance",
-  description: "Your little companion for managing money.",
+  description: "Catat uangmu. Pahami kebiasaanmu. · Your little companion for managing money.",
+  icons: { icon: "/wilo-mascot.webp", apple: "/wilo-mascot.png" },
+  appleWebApp: { capable: true, title: "WILO", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f7f5f1",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

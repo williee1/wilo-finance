@@ -2,14 +2,19 @@
 
 WILO v1.0 is a Next.js + Supabase starter for a multi-user personal finance app.
 
-## Included in this starter
-- Email/password sign-up and login via Supabase Auth
-- Per-user data isolation with PostgreSQL Row Level Security (RLS)
-- User profile and starter categories generated on signup
-- Accounts, transactions, savings goals data model
-- Dashboard summary, expense category overview, recent transactions
-- Add/delete transaction flow
-- Responsive monochrome UI and WILO mascot artwork
+## Features (v2)
+- Email/password sign-up, sign-in and password reset (Supabase Auth)
+- Demo mode without an account — data is kept in the browser (localStorage)
+- Dashboard per month: total balance, income, expenses, net, spending by category, budgets, upcoming bills, goals
+- Transactions: add / edit / delete, search, filters, grouped by day, quick amounts
+- Transfers between accounts; each account shows its real current balance
+- Budgets per category per month (with "copy from last month")
+- Savings goals with "save X per month" hint, add / withdraw savings
+- Bills (mark as paid, optional expense record, repeating due dates) and recurring transactions (auto-recorded when due)
+- Reports: 6-month trend chart, category breakdown, biggest expenses, CSV export
+- Categories with icons, accounts, settings (name, language, password)
+- Full Indonesian / English UI (language is remembered per browser and per account)
+- Mobile-first: bottom navigation, quick-add button, bottom sheets
 
 ## Setup
 
@@ -19,7 +24,7 @@ Create a project at https://supabase.com and copy:
 - Publishable key (or legacy anon key)
 
 ### 2. Create database tables and security policies
-In Supabase Dashboard → SQL Editor, run `supabase/schema.sql`.
+In Supabase Dashboard → SQL Editor, run `supabase/schema.sql` (safe to re-run; it includes the v2 additions).
 
 This creates tables and RLS policies. The trigger creates a profile, default categories, and a Cash account for each new auth user.
 
