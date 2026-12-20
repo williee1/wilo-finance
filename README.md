@@ -78,3 +78,10 @@ Vercel environment variables:
 - `WILO_WEBHOOK_SECRET` — same value as the `webhook_secret` row in `public.app_secrets`
 
 Midtrans Dashboard → Settings → Payment → Notification URL: `https://<your-domain>/api/midtrans/notify`
+
+### Manual payments & admin
+Until Midtrans keys are set, WILO can take manual payments: an admin writes the bank/e-wallet details on the
+Admin page, users tap "I've paid", and the admin approves them (or activates Premium by email).
+The Upgrade button stays hidden until either manual payment details or Midtrans keys are set.
+Make someone an admin in the Supabase SQL editor:
+`insert into public.admins(user_id) select id from auth.users where email = 'you@example.com';`

@@ -107,6 +107,9 @@ export function useWilo(notify: Notify, onAutoRecorded: (n: number) => void) {
   const [lang, setLangState] = useState<Lang>("id");
   const [loadError, setLoadError] = useState(false);
   const [dataReady, setDataReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [payInfo, setPayInfo] = useState("");
+  const [midtrans, setMidtrans] = useState(false);
   const recurringRan = useRef(false);
   const demoRef = useRef(false);
   demoRef.current = demo;
@@ -177,13 +180,26 @@ export function useWilo(notify: Notify, onAutoRecorded: (n: number) => void) {
     await loadTables();
     setLoading(false);
     setDataReady(true);
+    loadBilling();
   }, [loadTables, session?.user, supabase]);
 
   useEffect(() => {
     if (session?.user && !demo) { reload(); }
-    if (!session && !demo) { setProfile(null); setData(emptyData()); recurringRan.current = false; setDataReady(false); }
+    if (!session && !demo) { setProfile(null); setData(emptyData()); recurringRan.current = false; setDataReady(false); setIsAdmin(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id, demo]);
+
+  /** Payment set-up (manual instructions, Midtrans on/off) and the admin flag */
+  const loadBilling = useCallback(async () => {
+    const [info, admin, cfg] = await Promise.allSettled([
+      supabase.rpc("get_payment_info"),
+      supabase.rpc("is_admin"),
+      fetch("/api/config").then((r) => r.json()),
+    ]);
+    if (info.status === "fulfilled" && typeof info.value.data === "string") setPayInfo(info.value.data);
+    if (admin.status === "fulfilled") setIsAdmin(admin.value.data === true);
+    if (cfg.status === "fulfilled") setMidtrans(!!cfg.value?.midtrans);
+  }, [supabase]);
 
   /* ---------- generic CRUD ---------- */
   const save = useCallback(async <K extends TableName>(table: K, values: Partial<Tables[K]>, id?: string): Promise<boolean> => {
@@ -293,6 +309,7 @@ export function useWilo(notify: Notify, onAutoRecorded: (n: number) => void) {
   return {
     supabase, session, demo, booted, loading, recovery, setRecovery, loadError,
     profile, data, lang, setLang, updateProfile, refreshProfile,
+    isAdmin, payInfo, setPayInfo, midtrans, payReady: midtrans || payInfo.trim().length > 0, loadBilling,
     save, remove, reload, startDemo, exitDemo, resetDemo, signOut,
   };
 }

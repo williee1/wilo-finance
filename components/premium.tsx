@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Lock, Sparkles, ShieldCheck } from "lucide-react";
 import type { Ctx } from "./forms";
 import { Sheet, useUi } from "./ui";
@@ -31,6 +31,26 @@ export function PremiumSheet({ c, open, onClose }: { c: Ctx; open: boolean; onCl
   const { toast } = useUi();
   const [months, setMonths] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [sender, setSender] = useState("");
+  const [waiting, setWaiting] = useState(false);
+
+  useEffect(() => {
+    if (!open || w.demo || !w.session) return;
+    w.supabase.from("payments").select("id").eq("status", "pending").eq("provider", "manual").limit(1)
+      .then(({ data }) => setWaiting(!!data?.length));
+  }, [open, w.demo, w.session, w.supabase]);
+
+  async function manualPaid() {
+    setBusy(true);
+    const { data, error } = await w.supabase.rpc("request_manual_payment", { p_months: months, p_note: sender.trim() });
+    setBusy(false);
+    if (error) return toast(t("payError"), "error");
+    if (data === "too_many_pending") return toast(t("tooManyPending"), "error");
+    toast(t("manualSent"));
+    setWaiting(true);
+    setSender("");
+    onClose();
+  }
 
   async function pollActivation() {
     for (let i = 0; i < 8; i++) {
@@ -84,6 +104,8 @@ export function PremiumSheet({ c, open, onClose }: { c: Ctx; open: boolean; onCl
           <p className="form-msg ok">{t("demoNeedsAccount")}</p>
           <button className="primary full big" onClick={() => { onClose(); w.exitDemo(); }}>{t("signupLink")}</button>
         </>
+      ) : !w.payReady ? (
+        <p className="form-msg ok">{t("comingSoon")}</p>
       ) : (
         <>
           <div className="seg big">
@@ -93,10 +115,25 @@ export function PremiumSheet({ c, open, onClose }: { c: Ctx; open: boolean; onCl
               </button>
             ))}
           </div>
-          <button className="primary full big" disabled={busy} onClick={subscribe} style={{ marginTop: 12 }}>
-            {t("subscribe", { price: idr(PREMIUM_PRICE * months) })}
-          </button>
-          <p className="hint"><ShieldCheck size={14} aria-hidden /> {t("securePay")}</p>
+          {waiting && <p className="form-msg ok">{t("waitingReview")}</p>}
+          {w.midtrans ? (
+            <>
+              <button className="primary full big" disabled={busy} onClick={subscribe} style={{ marginTop: 12 }}>
+                {t("subscribe", { price: idr(PREMIUM_PRICE * months) })}
+              </button>
+              <p className="hint"><ShieldCheck size={14} aria-hidden /> {t("securePay")}</p>
+            </>
+          ) : (
+            <>
+              <h3 className="sheet-sub">{t("manualSteps")}</h3>
+              <div className="pay-info">{w.payInfo}</div>
+              <p className="hint">{t("manualStep2")}</p>
+              <label className="field"><span>{t("senderName")}</span>
+                <input value={sender} onChange={(e) => setSender(e.target.value)} placeholder={t("senderPh")} maxLength={120} />
+              </label>
+              <button className="primary full big" disabled={busy} onClick={manualPaid}>{t("iPaid", { price: idr(PREMIUM_PRICE * months) })}</button>
+            </>
+          )}
           {plan.status === "trial" && <p className="hint">{t("upgradeAnytime")}</p>}
         </>
       )}
@@ -120,7 +157,7 @@ export function PlanBanner({ c, onUpgrade }: { c: Ctx; onUpgrade: () => void }) 
   return (
     <div className={`notice premium-notice ${plan.premium ? "" : "off"}`}>
       <PlanLine c={c} plan={plan} />
-      <button className="primary small" onClick={onUpgrade}><Sparkles size={14} /> {t("upgrade")}</button>
+      {c.w.payReady && <button className="primary small" onClick={onUpgrade}><Sparkles size={14} /> {t("upgrade")}</button>}
     </div>
   );
 }
@@ -132,7 +169,7 @@ export function Locked({ c, feature, onUpgrade, compact = false }: { c: Ctx; fea
       <span className="lock-icon"><Lock size={compact ? 16 : 22} aria-hidden /></span>
       <h3>{t("lockedTitle")}</h3>
       <p>{t("lockedText", { feature, price: idr(PREMIUM_PRICE) })}</p>
-      <button className="primary" onClick={onUpgrade}><Sparkles size={15} /> {t("upgrade")}</button>
+      {c.w.payReady || c.w.demo ? <button className="primary" onClick={onUpgrade}><Sparkles size={15} /> {t("upgrade")}</button> : <p className="hint strong">{t("comingSoon")}</p>}
     </div>
   );
 }

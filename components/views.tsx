@@ -603,7 +603,7 @@ export function Settings({ c }: ViewProps) {
       <article className="panel">
         <PanelHead title={`${t("plan")}: ${c.plan.premium ? t("premium") : t("planFree")}`} />
         <PlanLine c={c} plan={c.plan} />
-        {c.plan.status !== "demo" && <button className="primary" style={{ marginTop: 12 }} onClick={c.openPremium}>{c.plan.status === "active" ? t("extendPremium") : t("upgrade")}</button>}
+        {c.plan.status !== "demo" && w.payReady && <button className="primary" style={{ marginTop: 12 }} onClick={c.openPremium}>{c.plan.status === "active" ? t("extendPremium") : t("upgrade")}</button>}
       </article>
       <article className="panel">
         <PanelHead title={t("data")} />

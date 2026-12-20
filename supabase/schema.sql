@@ -262,3 +262,128 @@ grant execute on function public.confirm_payment(text, text, text, numeric) to a
 
 -- Then, once, with your own random secret (same value as WILO_WEBHOOK_SECRET on Vercel):
 -- insert into public.app_secrets(name, value) values ('webhook_secret', '<random secret>') on conflict (name) do update set value = excluded.value;
+-- ============ WILO admin + manual payments ============
+create table if not exists public.admins (user_id uuid primary key references auth.users(id) on delete cascade, created_at timestamptz not null default now());
+alter table public.admins enable row level security;
+revoke all on public.admins from anon, authenticated, public;
+
+create table if not exists public.app_settings (key text primary key, value text not null default '', updated_at timestamptz not null default now());
+alter table public.app_settings enable row level security;
+revoke all on public.app_settings from anon, authenticated, public;
+
+alter table public.payments add column if not exists note text;
+alter table public.payments add column if not exists reviewed_at timestamptz;
+
+create or replace function public.is_admin() returns boolean language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.admins where user_id = auth.uid());
+$$;
+
+-- Manual payment instructions (bank / e-wallet / QRIS text) shown to users. Empty = manual payments off.
+create or replace function public.get_payment_info() returns text language sql stable security definer set search_path = public as $$
+  select coalesce((select value from public.app_settings where key = 'manual_payment_info'), '');
+$$;
+
+create or replace function public.admin_set_payment_info(p_text text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  insert into public.app_settings(key, value, updated_at) values ('manual_payment_info', left(coalesce(p_text, ''), 2000), now())
+  on conflict (key) do update set value = excluded.value, updated_at = now();
+end; $$;
+
+-- A user says "I've paid": records a pending manual payment for the admin to check.
+create or replace function public.request_manual_payment(p_months int, p_note text) returns text language plpgsql security definer set search_path = public as $$
+declare oid text;
+begin
+  if auth.uid() is null then raise exception 'unauthorized'; end if;
+  if p_months not in (1, 3, 12) then raise exception 'bad_months'; end if;
+  if (select count(*) from public.payments where user_id = auth.uid() and provider = 'manual' and status = 'pending') >= 3 then return 'too_many_pending'; end if;
+  oid := 'MAN-' || upper(to_hex((extract(epoch from now()) * 1000)::bigint)) || '-' || upper(left(auth.uid()::text, 6));
+  insert into public.payments(user_id, order_id, amount, months, status, provider, note)
+  values (auth.uid(), oid, 5000 * p_months, p_months, 'pending', 'manual', left(coalesce(p_note, ''), 200));
+  return oid;
+end; $$;
+
+-- Admin: list payments with the payer's email
+create or replace function public.admin_list_payments(p_status text default 'pending')
+returns table(id uuid, order_id text, email text, amount numeric, months int, status text, provider text, note text, created_at timestamptz, premium_until timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return query
+    select p.id, p.order_id, u.email::text, p.amount, p.months, p.status, p.provider, p.note, p.created_at, pr.premium_until
+    from public.payments p join auth.users u on u.id = p.user_id left join public.profiles pr on pr.id = p.user_id
+    where p_status = 'all' or p.status = p_status
+    order by p.created_at desc limit 200;
+end; $$;
+
+create or replace function public.extend_premium(p_user uuid, p_months int) returns timestamptz language plpgsql security definer set search_path = public as $$
+declare prof public.profiles; base timestamptz; newu timestamptz;
+begin
+  select * into prof from public.profiles where id = p_user for update;
+  if not found then raise exception 'no_profile'; end if;
+  base := greatest(now(), coalesce(prof.premium_until, now()), prof.created_at + interval '14 days');
+  newu := base + make_interval(days => 30 * p_months);
+  update public.profiles set premium_until = newu, updated_at = now() where id = p_user;
+  return newu;
+end; $$;
+revoke execute on function public.extend_premium(uuid, int) from public, anon, authenticated;
+
+-- Admin: approve or reject a manual payment
+create or replace function public.admin_review_payment(p_id uuid, p_approve boolean) returns text language plpgsql security definer set search_path = public as $$
+declare pay public.payments;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  select * into pay from public.payments where id = p_id for update;
+  if not found then return 'unknown'; end if;
+  if pay.status <> 'pending' then return 'already_' || pay.status; end if;
+  if p_approve then
+    perform public.extend_premium(pay.user_id, pay.months);
+    update public.payments set status = 'paid', paid_at = now(), reviewed_at = now() where id = p_id;
+    return 'activated';
+  end if;
+  update public.payments set status = 'failed', reviewed_at = now() where id = p_id;
+  return 'rejected';
+end; $$;
+
+-- Admin: give Premium directly by email (e.g. paid via chat)
+create or replace function public.admin_grant_premium(p_email text, p_months int) returns timestamptz language plpgsql security definer set search_path = public as $$
+declare uid uuid; newu timestamptz;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if p_months not in (1, 3, 12) then raise exception 'bad_months'; end if;
+  select id into uid from auth.users where lower(email) = lower(trim(p_email));
+  if uid is null then raise exception 'no_user'; end if;
+  newu := public.extend_premium(uid, p_months);
+  insert into public.payments(user_id, order_id, amount, months, status, provider, note, paid_at, reviewed_at)
+  values (uid, 'ADM-' || upper(to_hex((extract(epoch from now()) * 1000)::bigint)), 5000 * p_months, p_months, 'paid', 'manual', 'Diaktifkan admin', now(), now());
+  return newu;
+end; $$;
+
+-- confirm_payment (Midtrans) now shares extend_premium
+create or replace function public.confirm_payment(p_order_id text, p_secret text, p_status text, p_amount numeric)
+returns text language plpgsql security definer set search_path = public as $$
+declare pay public.payments;
+begin
+  if p_secret is null or p_secret <> (select value from public.app_secrets where name = 'webhook_secret') then raise exception 'forbidden'; end if;
+  select * into pay from public.payments where order_id = p_order_id for update;
+  if not found then return 'unknown_order'; end if;
+  if pay.status = 'paid' then return 'already_paid'; end if;
+  if p_status = 'paid' then
+    if p_amount < pay.amount then return 'amount_mismatch'; end if;
+    perform public.extend_premium(pay.user_id, pay.months);
+    update public.payments set status = 'paid', paid_at = now() where id = pay.id;
+    return 'activated';
+  elsif p_status in ('failed','expired') then
+    update public.payments set status = p_status where id = pay.id;
+    return p_status;
+  end if;
+  return 'pending';
+end; $$;
+
+revoke execute on function public.is_admin(), public.get_payment_info(), public.admin_set_payment_info(text), public.request_manual_payment(int, text),
+  public.admin_list_payments(text), public.admin_review_payment(uuid, boolean), public.admin_grant_premium(text, int) from public, anon;
+grant execute on function public.is_admin(), public.admin_set_payment_info(text), public.request_manual_payment(int, text),
+  public.admin_list_payments(text), public.admin_review_payment(uuid, boolean), public.admin_grant_premium(text, int) to authenticated;
+grant execute on function public.get_payment_info() to anon, authenticated;
+revoke execute on function public.confirm_payment(text, text, text, numeric) from public, authenticated;
+grant execute on function public.confirm_payment(text, text, text, numeric) to anon;

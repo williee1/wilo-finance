@@ -28,4 +28,4 @@ export type TableName = keyof Tables;
 
 export type DataState = { [K in TableName]: Tables[K][] };
 
-export type Page = "dashboard" | "transactions" | "budgets" | "savings" | "bills" | "reports" | "categories" | "accounts" | "settings";
+export type Page = "dashboard" | "transactions" | "budgets" | "savings" | "bills" | "reports" | "categories" | "accounts" | "settings" | "admin";

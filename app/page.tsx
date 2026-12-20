@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { planOf } from "@/lib/premium";
 import { PlanBanner, PremiumSheet, Locked } from "@/components/premium";
 import { SmartBox } from "@/components/smart";
+import { Admin } from "@/components/admin";
 import {
   Activity, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Plus, Settings as SettingsIcon, Target, Tags, Wallet,
-  Menu, RefreshCw, Globe, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, X, Sparkles,
+  Menu, RefreshCw, Globe, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, X, Sparkles, ShieldCheck,
 } from "lucide-react";
 import { useWilo } from "@/lib/useWilo";
 import { makeT, tr } from "@/lib/i18n";
@@ -108,6 +109,7 @@ function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof mak
     dashboard: <Dashboard {...props} />, transactions: <Transactions {...props} />, budgets: <Budgets {...props} />,
     savings: <Savings {...props} />, bills: <Bills {...props} />, reports: <Reports {...props} />,
     categories: <Categories {...props} />, accounts: <Accounts {...props} />, settings: <Settings key={w.profile?.display_name || ""} {...props} />,
+    admin: w.isAdmin ? <Admin c={c} /> : <Dashboard {...props} />,
   };
 
   return (
@@ -130,7 +132,8 @@ function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof mak
         </nav>
         <div className="sidebar-bottom">
           <div className="mini-mascot"><img src="/wilo-mascot.webp" alt="" width={84} height={84} /><p>{t("sidebarQuote").split("\n").map((l, i) => <span key={i}>{l}<br /></span>)}</p></div>
-          <button className={`nav-item premium-nav ${plan.premium ? "" : "off"}`} onClick={() => { setDrawer(false); setPremiumOpen(true); }}><Sparkles size={18} aria-hidden /> {plan.status === "active" ? t("premium") : plan.status === "trial" ? t("trialLeft", { n: plan.daysLeft }) : plan.status === "demo" ? t("demoPremium") : t("upgrade") + " · " + t("premium")}</button>
+          {w.isAdmin && <button className={`nav-item ${page === "admin" ? "active" : ""}`} onClick={() => go("admin")}><ShieldCheck size={18} aria-hidden />{t("admin")}</button>}
+          {(w.payReady || plan.status === "active" || plan.status === "demo") && <button className={`nav-item premium-nav ${plan.premium ? "" : "off"}`} onClick={() => { setDrawer(false); setPremiumOpen(true); }}><Sparkles size={18} aria-hidden /> {plan.status === "active" ? t("premium") : plan.status === "trial" ? t("trialLeft", { n: plan.daysLeft }) : plan.status === "demo" ? t("demoPremium") : t("upgrade") + " · " + t("premium")}</button>}
           <button className="nav-item" onClick={() => w.setLang(lang === "id" ? "en" : "id")}><Globe size={18} aria-hidden /> {t("switchLang")}</button>
           {w.demo
             ? <button className="nav-item" onClick={w.exitDemo}><LogOut size={18} aria-hidden />{t("exitDemo")}</button>
@@ -148,7 +151,7 @@ function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof mak
           </div>
           <div className="top-actions">
             {showMonth && <div className="hide-mobile"><MonthSwitcher month={month} setMonth={setMonth} lang={lang} t={t} /></div>}
-            {plan.status !== "active" && plan.status !== "demo" && <button className="upgrade-pill" aria-label={t("upgrade")} onClick={() => setPremiumOpen(true)}><Sparkles size={14} aria-hidden /> <span>{t("upgrade")}</span></button>}
+            {w.payReady && plan.status !== "active" && plan.status !== "demo" && <button className="upgrade-pill" aria-label={t("upgrade")} onClick={() => setPremiumOpen(true)}><Sparkles size={14} aria-hidden /> <span>{t("upgrade")}</span></button>}
             {!w.demo && <button className="icon-btn hide-mobile" aria-label={t("refresh")} title={t("refresh")} onClick={w.reload}><RefreshCw size={17} className={w.loading ? "spin" : ""} /></button>}
             <button className="avatar" aria-label={t("settings")} onClick={() => go("settings")}>{(tr(name, lang) || "W").slice(0, 1).toUpperCase()}</button>
           </div>

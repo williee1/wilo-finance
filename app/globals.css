@@ -391,3 +391,6 @@ img{object-fit:contain}
 .upgrade-pill{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--ink);color:#fff;border-radius:30px;padding:10px 14px;font-size:12px;font-weight:800;white-space:nowrap}
 .upgrade-pill:hover{background:#333}
 @media(max-width:760px){.upgrade-pill{padding:9px 11px}.upgrade-pill span{display:none}}
+.sheet-sub{font:700 15px 'Space Grotesk';margin:16px 0 8px}
+.pay-info{white-space:pre-line;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;line-height:1.55;user-select:all}
+.field textarea{font-family:inherit}
