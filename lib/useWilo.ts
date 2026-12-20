@@ -5,7 +5,6 @@ import type { Session } from "@supabase/supabase-js";
 import { createClient } from "./supabase";
 import type { DataState, Lang, Profile, TableName, Tables } from "./types";
 import { addCadence, shiftMonth, thisMonth, toTimestamp, today, uid, ymd } from "./format";
-import { planOf } from "./premium";
 
 const TABLES: TableName[] = ["accounts", "categories", "transactions", "transfers", "savings_goals", "budgets", "bills", "recurring_transactions"];
 const ORDER: Record<TableName, [string, boolean]> = {
@@ -221,7 +220,6 @@ export function useWilo(notify: Notify, onAutoRecorded: (n: number) => void) {
   /* ---------- recurring transactions: record what's due ---------- */
   useEffect(() => {
     if (!dataReady || recurringRan.current) return;
-    if (!planOf(profile, demo).premium) return; // automatic recurring transactions are a Premium feature
     const due = data.recurring_transactions.filter((r) => r.is_active && r.next_run <= today() && r.account_id && r.category_id);
     recurringRan.current = true;
     if (!due.length) return;

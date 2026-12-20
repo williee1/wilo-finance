@@ -388,3 +388,6 @@ img{object-fit:contain}
 .locked.compact{border:1px dashed var(--line);border-radius:var(--radius);padding:22px 16px;background:var(--card)}
 .locked.compact h3{font-size:16px}
 .lock-icon{width:46px;height:46px;border-radius:50%;background:var(--soft);display:grid;place-items:center}
+.upgrade-pill{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--ink);color:#fff;border-radius:30px;padding:10px 14px;font-size:12px;font-weight:800;white-space:nowrap}
+.upgrade-pill:hover{background:#333}
+@media(max-width:760px){.upgrade-pill{padding:9px 11px}.upgrade-pill span{display:none}}

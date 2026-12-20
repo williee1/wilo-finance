@@ -70,7 +70,7 @@ All personal tables have a `user_id` and RLS policies bound to `auth.uid()`.
 
 ## WILO Premium (Midtrans)
 Premium (Rp 5.000/month, 14-day free trial for new accounts) unlocks: smart "type or talk" input, auto categories,
-reports & CSV export, budgets, bills and automatic recurring transactions.
+reports & CSV export. Budgets, bills and recurring transactions stay free. Users can upgrade anytime, even during the trial.
 
 Vercel environment variables:
 - `MIDTRANS_SERVER_KEY` (sensitive) and `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` — from Midtrans Dashboard → Settings → Access Keys

@@ -70,7 +70,7 @@ export function PremiumSheet({ c, open, onClose }: { c: Ctx; open: boolean; onCl
   }
 
   const price = idr(PREMIUM_PRICE);
-  const feats = [t("feat_smart"), t("feat_autocat"), t("feat_reports"), t("feat_budgets")];
+  const feats = [t("feat_smart"), t("feat_autocat"), t("feat_reports")];
   return (
     <Sheet open={open} onClose={onClose} eyebrow={t("premium").toUpperCase()} title={t("premiumTitle")} closeLabel={t("close")}>
       <div className="premium-hero">
@@ -97,6 +97,7 @@ export function PremiumSheet({ c, open, onClose }: { c: Ctx; open: boolean; onCl
             {t("subscribe", { price: idr(PREMIUM_PRICE * months) })}
           </button>
           <p className="hint"><ShieldCheck size={14} aria-hidden /> {t("securePay")}</p>
+          {plan.status === "trial" && <p className="hint">{t("upgradeAnytime")}</p>}
         </>
       )}
     </Sheet>

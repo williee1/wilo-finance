@@ -58,7 +58,7 @@ function ToastBridge({ onReady }: { onReady: (fn: (m: string, k?: "ok" | "error"
   return null;
 }
 
-const PREMIUM_PAGES: Page[] = ["budgets", "bills", "reports"];
+const PREMIUM_PAGES: Page[] = ["reports"];
 
 function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof makeT> }) {
   const lang = w.lang;
@@ -148,6 +148,7 @@ function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof mak
           </div>
           <div className="top-actions">
             {showMonth && <div className="hide-mobile"><MonthSwitcher month={month} setMonth={setMonth} lang={lang} t={t} /></div>}
+            {plan.status !== "active" && plan.status !== "demo" && <button className="upgrade-pill" aria-label={t("upgrade")} onClick={() => setPremiumOpen(true)}><Sparkles size={14} aria-hidden /> <span>{t("upgrade")}</span></button>}
             {!w.demo && <button className="icon-btn hide-mobile" aria-label={t("refresh")} title={t("refresh")} onClick={w.reload}><RefreshCw size={17} className={w.loading ? "spin" : ""} /></button>}
             <button className="avatar" aria-label={t("settings")} onClick={() => go("settings")}>{(tr(name, lang) || "W").slice(0, 1).toUpperCase()}</button>
           </div>
