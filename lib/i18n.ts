@@ -357,6 +357,12 @@ const id = {
   tooManyPending: "Masih ada pembayaran yang menunggu dicek. Tunggu sebentar ya.",
   waitingReview: "Pembayaranmu sedang dicek admin.",
   comingSoon: "Langganan Premium segera dibuka.",
+  installApp: "Pasang aplikasi",
+  installTitle: "Pasang WILO di HP",
+  installHint: "Buka WILO langsung dari layar utama, layar penuh tanpa browser.",
+  iosStep1: "Di Safari, ketuk tombol Bagikan (kotak dengan panah ke atas).",
+  iosStep2: "Gulir lalu pilih \"Tambah ke Layar Utama\".",
+  iosStep3: "Ketuk \"Tambah\". Ikon WILO muncul di layar utama.",
 };
 
 export type Dict = typeof id;
@@ -704,6 +710,12 @@ const en: Dict = {
   tooManyPending: "You already have payments waiting to be checked. Please wait a little.",
   waitingReview: "Your payment is being checked by the admin.",
   comingSoon: "Premium subscriptions are opening soon.",
+  installApp: "Install app",
+  installTitle: "Install WILO on your phone",
+  installHint: "Open WILO straight from your home screen, full screen without the browser.",
+  iosStep1: "In Safari, tap the Share button (the square with an arrow).",
+  iosStep2: "Scroll and choose \"Add to Home Screen\".",
+  iosStep3: "Tap \"Add\". The WILO icon appears on your home screen.",
 };
 
 export const dictionaries: Record<Lang, Dict> = { id, en };

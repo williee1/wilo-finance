@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Eye, Globe } from "lucide-react";
+import { InstallButton, InstallSheet } from "./install";
 import type { Wilo } from "@/lib/useWilo";
 import { authError, type T } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
@@ -15,6 +16,7 @@ export function Auth({ w, t, lang }: { w: Wilo; t: T; lang: Lang }) {
   const [name, setName] = useState("");
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [iosHelp, setIosHelp] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -42,7 +44,7 @@ export function Auth({ w, t, lang }: { w: Wilo; t: T; lang: Lang }) {
   return (
     <main className="auth-wrap">
       <section className="auth-card">
-        <div className="brand"><img src="/wilo-mascot.webp" alt="WILO" width={72} height={72} /><div><b>WILO<span>✦</span></b><small>PERSONAL FINANCE</small></div></div>
+        <div className="brand"><img src="/icon-192.png" alt="WILO" width={64} height={64} style={{ borderRadius: 16 }} /><div><b>WILO<span>✦</span></b><small>PERSONAL FINANCE</small></div></div>
         <div className="auth-copy">
           {mode === "forgot"
             ? <><h1>{t("resetTitle")}</h1><p>{t("resetHint")}</p></>
@@ -68,8 +70,10 @@ export function Auth({ w, t, lang }: { w: Wilo; t: T; lang: Lang }) {
           <button className={lang === "id" ? "chosen" : ""} onClick={() => w.setLang("id")}><Globe size={13} /> Indonesia</button>
           <button className={lang === "en" ? "chosen" : ""} onClick={() => w.setLang("en")}>English</button>
         </div>
+        <InstallButton className="text-btn install-link" t={t} onIos={() => setIosHelp(true)} />
         <div className="auth-foot">{t("privateFoot")}</div>
       </section>
+      <InstallSheet open={iosHelp} onClose={() => setIosHelp(false)} t={t} />
     </main>
   );
 }

@@ -5,6 +5,7 @@ import { planOf } from "@/lib/premium";
 import { PlanBanner, PremiumSheet, Locked } from "@/components/premium";
 import { SmartBox } from "@/components/smart";
 import { Admin } from "@/components/admin";
+import { InstallButton, InstallSheet } from "@/components/install";
 import {
   Activity, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Plus, Settings as SettingsIcon, Target, Tags, Wallet,
   Menu, RefreshCw, Globe, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, X, Sparkles, ShieldCheck,
@@ -64,6 +65,7 @@ const PREMIUM_PAGES: Page[] = ["reports"];
 function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof makeT> }) {
   const lang = w.lang;
   const [premiumOpen, setPremiumOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
   const plan = useMemo(() => planOf(w.profile, w.demo), [w.profile, w.demo]);
   const c: Ctx = { w, t, lang, plan, openPremium: () => setPremiumOpen(true) };
   const { toast } = useUi();
@@ -134,6 +136,7 @@ function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof mak
           <div className="mini-mascot"><img src="/wilo-mascot.webp" alt="" width={84} height={84} /><p>{t("sidebarQuote").split("\n").map((l, i) => <span key={i}>{l}<br /></span>)}</p></div>
           {w.isAdmin && <button className={`nav-item ${page === "admin" ? "active" : ""}`} onClick={() => go("admin")}><ShieldCheck size={18} aria-hidden />{t("admin")}</button>}
           {(w.payReady || plan.status === "active" || plan.status === "demo") && <button className={`nav-item premium-nav ${plan.premium ? "" : "off"}`} onClick={() => { setDrawer(false); setPremiumOpen(true); }}><Sparkles size={18} aria-hidden /> {plan.status === "active" ? t("premium") : plan.status === "trial" ? t("trialLeft", { n: plan.daysLeft }) : plan.status === "demo" ? t("demoPremium") : t("upgrade") + " · " + t("premium")}</button>}
+          <InstallButton className="nav-item" t={t} onIos={() => { setDrawer(false); setInstallOpen(true); }} />
           <button className="nav-item" onClick={() => w.setLang(lang === "id" ? "en" : "id")}><Globe size={18} aria-hidden /> {t("switchLang")}</button>
           {w.demo
             ? <button className="nav-item" onClick={w.exitDemo}><LogOut size={18} aria-hidden />{t("exitDemo")}</button>
@@ -185,6 +188,7 @@ function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof mak
       </Sheet>
 
       <PremiumSheet c={c} open={premiumOpen} onClose={() => setPremiumOpen(false)} />
+      <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} t={t} />
       <TxSheet c={c} state={txS} onClose={() => setTxS(null)} />
       <AccountSheet c={c} state={accS} onClose={() => setAccS(null)} />
       <GoalSheet c={c} state={goalS} onClose={() => setGoalS(null)} />
