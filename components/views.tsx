@@ -8,6 +8,7 @@ import {
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Ctx, TxSheetState } from "./forms";
 import { CatIcon, Empty, Field, Progress, useUi } from "./ui";
+import { Locked, PlanLine } from "./premium";
 import { tr } from "@/lib/i18n";
 import type { Account, AccountType, Bill, Budget, Category, Goal, Kind, Page, Recurring, Transfer, Tx } from "@/lib/types";
 import { accountBalances, budgetSpent, budgetTone, budgetsForMonth, downloadFile, monthTotals, spendingByCategory, toCsv, totalBalance, txInMonth } from "@/lib/compute";
@@ -123,6 +124,7 @@ export function Dashboard({ c, month, open, go }: ViewProps) {
         </article>
 
         <div className="stack">
+          {!c.plan.premium ? <Locked c={c} compact feature={`${t("budgets")} & ${t("bills")}`} onUpgrade={c.openPremium} /> : <>
           <article className="panel">
             <PanelHead title={t("budgetOverview")} action={<button className="text-btn" onClick={() => go("budgets")}>{t("seeAll")} →</button>} />
             {budgets.length ? budgets.slice(0, 3).map((b) => {
@@ -139,6 +141,7 @@ export function Dashboard({ c, month, open, go }: ViewProps) {
             <PanelHead title={t("upcoming")} sub={t("upcomingSub")} action={<button className="text-btn" onClick={() => go("bills")}>{t("seeAll")} →</button>} />
             {upcoming.length ? upcoming.map((b) => <BillRow key={b.id} c={c} bill={b} open={open} compact />) : <Empty>{t("noUpcoming")}</Empty>}
           </article>
+          </>}
           <article className="panel">
             <PanelHead title={t("savings")} action={<button className="text-btn" onClick={() => go("savings")}>{t("seeAll")} →</button>} />
             {d.savings_goals.length ? d.savings_goals.slice(0, 3).map((g) => (
@@ -600,9 +603,14 @@ export function Settings({ c }: ViewProps) {
         <Field label={t("currency")}><input value="IDR — Rupiah" disabled /></Field>
       </article>
       <article className="panel">
+        <PanelHead title={`${t("plan")}: ${c.plan.premium ? t("premium") : t("planFree")}`} />
+        <PlanLine c={c} plan={c.plan} />
+        {c.plan.status !== "demo" && <button className="primary" style={{ marginTop: 12 }} onClick={c.openPremium}>{c.plan.status === "active" ? t("premiumTitle") : t("upgrade")}</button>}
+      </article>
+      <article className="panel">
         <PanelHead title={t("data")} />
         <div className="stack-buttons">
-          <button className="ghost" onClick={() => exportCsv(c)}><Download size={15} /> {t("exportAll")}</button>
+          <button className="ghost" onClick={() => (c.plan.premium ? exportCsv(c) : c.openPremium())}><Download size={15} /> {t("exportAll")}{!c.plan.premium && ` · ${t("premium")}`}</button>
           {w.demo && <button className="ghost" onClick={async () => { if (await confirm({ message: t("resetDemoConfirm") })) { w.resetDemo(); toast(t("demoReset")); } }}><RotateCcw size={15} /> {t("resetDemo")}</button>}
           {w.demo
             ? <button className="ghost" onClick={w.exitDemo}><LogOut size={15} /> {t("exitDemo")}</button>

@@ -8,12 +8,15 @@ import { tr } from "@/lib/i18n";
 import type { Account, AccountType, Bill, Budget, Cadence, Category, Goal, Kind, Lang, Recurrence, Recurring, Transfer, Tx } from "@/lib/types";
 import { addCadence, dateKey, idr, parseMoney, thisMonth, toTimestamp, today } from "@/lib/format";
 import { Field, ICONS, MoneyInput, QuickAmounts, Sheet, useUi } from "./ui";
+import { SmartBox, useHistory } from "./smart";
+import { guessCategory, parseSmart, type Draft } from "@/lib/smartInput";
+import type { Plan } from "@/lib/premium";
 
-export type Ctx = { w: Wilo; t: T; lang: Lang };
+export type Ctx = { w: Wilo; t: T; lang: Lang; plan: Plan; openPremium: () => void };
 
 /* ======================= Transaction / transfer ======================= */
 export type TxMode = "expense" | "income" | "transfer";
-export type TxSheetState = { mode: TxMode; tx?: Tx; transfer?: Transfer } | null;
+export type TxSheetState = { mode: TxMode; tx?: Tx; transfer?: Transfer; text?: string } | null;
 
 export function TxSheet({ c, state, onClose }: { c: Ctx; state: TxSheetState; onClose: () => void }) {
   const { w, t, lang } = c;
@@ -22,11 +25,32 @@ export function TxSheet({ c, state, onClose }: { c: Ctx; state: TxSheetState; on
   const [f, setF] = useState({ title: "", amount: "", account_id: "", to_account_id: "", category_id: "", date: today(), note: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [catAuto, setCatAuto] = useState(false);
+  const [filled, setFilled] = useState(false);
   const editingId = state?.tx?.id || state?.transfer?.id;
+  const history = useHistory(c);
+
+  function applyDraft(d: Draft) {
+    setMode(d.mode);
+    setF((p) => ({
+      ...p,
+      title: d.title,
+      amount: d.amount ? String(d.amount) : p.amount,
+      account_id: d.account_id || p.account_id,
+      to_account_id: d.mode === "transfer" ? (d.to_account_id || p.to_account_id) : p.to_account_id,
+      category_id: d.category_id,
+      date: d.date,
+    }));
+    setCatAuto(!!d.category_id);
+    setFilled(true);
+    setError("");
+  }
 
   useEffect(() => {
     if (!state) return;
     setError("");
+    setCatAuto(false);
+    setFilled(false);
     const accs = w.data.accounts;
     if (state.tx) {
       const x = state.tx;
@@ -39,8 +63,25 @@ export function TxSheet({ c, state, onClose }: { c: Ctx; state: TxSheetState; on
     } else {
       setMode(state.mode);
       setF({ title: "", amount: "", account_id: accs[0]?.id || "", to_account_id: accs[1]?.id || "", category_id: "", date: today(), note: "" });
+      if (state.text && c.plan.premium) {
+        const d = parseSmart(state.text, accs, w.data.categories, history);
+        if (d.amount) applyDraft(d);
+      }
     }
-  }, [state, w.data.accounts]);
+  }, [state, w.data.accounts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Premium: pick the category from the description while the user hasn't chosen one
+  function setTitle(v: string) {
+    setF((p) => {
+      const next = { ...p, title: v };
+      if (c.plan.premium && mode !== "transfer" && (!p.category_id || catAuto) && v.trim().length >= 3) {
+        const g = guessCategory(v, mode as Kind, w.data.categories, history);
+        const other = w.data.categories.find((x) => x.kind === mode && /^(lainnya|other)$/i.test(x.name))?.id;
+        if (g && g !== other) { next.category_id = g; setCatAuto(true); }
+      }
+      return next;
+    });
+  }
 
   const cats = w.data.categories.filter((x) => x.kind === mode);
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -80,20 +121,23 @@ export function TxSheet({ c, state, onClose }: { c: Ctx; state: TxSheetState; on
   return (
     <Sheet open={!!state} onClose={onClose} eyebrow={editingId ? undefined : t("newRecord")} title={title} closeLabel={t("close")}>
       <form onSubmit={submit} noValidate>
+        {!editingId && <SmartBox c={c} onDraft={(d) => applyDraft(d)} onUpgrade={() => { onClose(); c.openPremium(); }} initial={state?.text || ""} />}
+        {filled && <p className="form-msg ok">✨ {t("autoFilled")}</p>}
         <div className="kind-switch three" role="tablist">
           {(["expense", "income", "transfer"] as TxMode[]).map((m) => (
             <button type="button" role="tab" aria-selected={mode === m} key={m} className={mode === m ? "chosen" : ""}
-              onClick={() => { setMode(m); set("category_id", ""); }}>{t(m)}</button>
+              onClick={() => { setMode(m); set("category_id", ""); setCatAuto(false); }}>{t(m)}</button>
           ))}
         </div>
         <Field label={t("amount")}><MoneyInput value={f.amount} onChange={(v) => set("amount", v)} autoFocus={!editingId} /></Field>
         <QuickAmounts lang={lang} onPick={(n) => set("amount", String(parseMoney(f.amount) + n))} />
         {mode !== "transfer" ? (
           <>
-            <Field label={t("category")}>
+            <Field label={t("txTitle")}><input value={f.title} onChange={(e) => setTitle(e.target.value)} placeholder={t("txTitlePh")} maxLength={80} /></Field>
+            <Field label={catAuto ? `${t("category")} · ✨ ${t("autoCat")}` : t("category")}>
               <div className="cat-grid">
                 {cats.map((x) => (
-                  <button type="button" key={x.id} className={`cat-pick ${f.category_id === x.id ? "chosen" : ""}`} onClick={() => set("category_id", x.id)}>
+                  <button type="button" key={x.id} className={`cat-pick ${f.category_id === x.id ? "chosen" : ""}`} onClick={() => { set("category_id", x.id); setCatAuto(false); }}>
                     {(() => { const I = ICONS[x.icon] || ICONS.circle; return <I size={18} aria-hidden />; })()}
                     <span>{tr(x.name, lang)}</span>
                   </button>
@@ -109,7 +153,6 @@ export function TxSheet({ c, state, onClose }: { c: Ctx; state: TxSheetState; on
               </Field>
               <Field label={t("date")}><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} required /></Field>
             </div>
-            <Field label={t("txTitle")}><input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder={t("txTitlePh")} maxLength={80} /></Field>
           </>
         ) : (
           <>

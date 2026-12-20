@@ -67,3 +67,14 @@ For production, configure the Supabase Auth email templates and site URL. If ema
 - `notifications`
 
 All personal tables have a `user_id` and RLS policies bound to `auth.uid()`.
+
+## WILO Premium (Midtrans)
+Premium (Rp 5.000/month, 14-day free trial for new accounts) unlocks: smart "type or talk" input, auto categories,
+reports & CSV export, budgets, bills and automatic recurring transactions.
+
+Vercel environment variables:
+- `MIDTRANS_SERVER_KEY` (sensitive) and `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` — from Midtrans Dashboard → Settings → Access Keys
+- `MIDTRANS_IS_PRODUCTION` — `false` for Sandbox, `true` for real payments
+- `WILO_WEBHOOK_SECRET` — same value as the `webhook_secret` row in `public.app_secrets`
+
+Midtrans Dashboard → Settings → Payment → Notification URL: `https://<your-domain>/api/midtrans/notify`

@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { planOf } from "@/lib/premium";
+import { PlanBanner, PremiumSheet, Locked } from "@/components/premium";
+import { SmartBox } from "@/components/smart";
 import {
   Activity, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Plus, Settings as SettingsIcon, Target, Tags, Wallet,
-  Menu, RefreshCw, Globe, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, X,
+  Menu, RefreshCw, Globe, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, X, Sparkles,
 } from "lucide-react";
 import { useWilo } from "@/lib/useWilo";
 import { makeT, tr } from "@/lib/i18n";
@@ -43,7 +46,7 @@ export default function Home() {
       <ToastBridge onReady={(fn) => { toastRef.current = fn; autoRef.current = (n) => fn(t("autoRecorded", { n })); }} />
       {!w.booted ? <div className="splash"><img src="/wilo-mascot.webp" alt="" width={96} height={96} /><p>{t("loading")}</p></div>
         : !w.session && !w.demo ? <Auth w={w} t={t} lang={w.lang} />
-        : <App c={{ w, t, lang: w.lang }} />}
+        : <App w={w} t={t} />}
       {w.recovery && w.session && <RecoverySheet w={w} t={t} />}
     </UiProvider>
   );
@@ -55,8 +58,22 @@ function ToastBridge({ onReady }: { onReady: (fn: (m: string, k?: "ok" | "error"
   return null;
 }
 
-function App({ c }: { c: Ctx }) {
-  const { w, t, lang } = c;
+const PREMIUM_PAGES: Page[] = ["budgets", "bills", "reports"];
+
+function App({ w, t }: { w: ReturnType<typeof useWilo>; t: ReturnType<typeof makeT> }) {
+  const lang = w.lang;
+  const [premiumOpen, setPremiumOpen] = useState(false);
+  const plan = useMemo(() => planOf(w.profile, w.demo), [w.profile, w.demo]);
+  const c: Ctx = { w, t, lang, plan, openPremium: () => setPremiumOpen(true) };
+  const { toast } = useUi();
+  // back from a Midtrans redirect page
+  useEffect(() => {
+    if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("payment")) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    (async () => {
+      for (let i = 0; i < 6; i++) { if (await w.refreshProfile()) { toast(t("paySuccess")); return; } await new Promise((r) => setTimeout(r, 2500)); }
+    })();
+  }, [w.session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [page, setPage] = useState<Page>("dashboard");
   const [month, setMonth] = useState(thisMonth());
   const [drawer, setDrawer] = useState(false);
@@ -107,11 +124,13 @@ function App({ c }: { c: Ctx }) {
           {NAV.map(({ key, icon: Icon }) => (
             <button key={key} className={`nav-item ${page === key ? "active" : ""}`} aria-current={page === key ? "page" : undefined} onClick={() => go(key)}>
               <Icon size={18} aria-hidden />{t(key)}
+              {PREMIUM_PAGES.includes(key) && !plan.premium && <span className="nav-lock">{t("premium")}</span>}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="mini-mascot"><img src="/wilo-mascot.webp" alt="" width={84} height={84} /><p>{t("sidebarQuote").split("\n").map((l, i) => <span key={i}>{l}<br /></span>)}</p></div>
+          <button className={`nav-item premium-nav ${plan.premium ? "" : "off"}`} onClick={() => { setDrawer(false); setPremiumOpen(true); }}><Sparkles size={18} aria-hidden /> {plan.status === "active" ? t("premium") : plan.status === "trial" ? t("trialLeft", { n: plan.daysLeft }) : plan.status === "demo" ? t("demoPremium") : t("upgrade") + " · " + t("premium")}</button>
           <button className="nav-item" onClick={() => w.setLang(lang === "id" ? "en" : "id")}><Globe size={18} aria-hidden /> {t("switchLang")}</button>
           {w.demo
             ? <button className="nav-item" onClick={w.exitDemo}><LogOut size={18} aria-hidden />{t("exitDemo")}</button>
@@ -136,7 +155,10 @@ function App({ c }: { c: Ctx }) {
         {showMonth && <div className="mobile-month"><MonthSwitcher month={month} setMonth={setMonth} lang={lang} t={t} /></div>}
         {w.demo && <div className="notice"><b>{t("demoBadge")}</b><span>{t("demoNote")}</span></div>}
         {w.loadError && <div className="notice error"><span>{t("errDataMissing")}</span><button className="text-btn" onClick={w.reload}>{t("refresh")}</button></div>}
-        {w.loading && !w.data.accounts.length ? <div className="loading">{t("loading")}</div> : views[page]}
+        <PlanBanner c={c} onUpgrade={() => setPremiumOpen(true)} />
+        {w.loading && !w.data.accounts.length ? <div className="loading">{t("loading")}</div>
+          : PREMIUM_PAGES.includes(page) && !plan.premium ? <Locked c={c} feature={t(page)} onUpgrade={() => setPremiumOpen(true)} />
+          : views[page]}
       </section>
 
       {/* phone bottom bar */}
@@ -150,6 +172,7 @@ function App({ c }: { c: Ctx }) {
       </nav>
 
       <Sheet open={quick} onClose={() => setQuick(false)} title={t("quickAdd")} closeLabel={t("close")}>
+        {quick && <SmartBox c={c} autoFocus onDraft={(d, text) => open.tx({ mode: d.mode, text })} onUpgrade={() => { setQuick(false); setPremiumOpen(true); }} />}
         <div className="quick-grid">
           <button onClick={() => open.tx({ mode: "expense" })}><span className="quick-icon"><ArrowUpRight size={20} /></span><b>{t("expense")}</b><small>{t("addExpenseSub")}</small></button>
           <button onClick={() => open.tx({ mode: "income" })}><span className="quick-icon"><ArrowDownLeft size={20} /></span><b>{t("income")}</b><small>{t("addIncomeSub")}</small></button>
@@ -157,6 +180,7 @@ function App({ c }: { c: Ctx }) {
         </div>
       </Sheet>
 
+      <PremiumSheet c={c} open={premiumOpen} onClose={() => setPremiumOpen(false)} />
       <TxSheet c={c} state={txS} onClose={() => setTxS(null)} />
       <AccountSheet c={c} state={accS} onClose={() => setAccS(null)} />
       <GoalSheet c={c} state={goalS} onClose={() => setGoalS(null)} />

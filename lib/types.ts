@@ -4,7 +4,7 @@ export type AccountType = "cash" | "bank" | "e_wallet" | "credit_card" | "other"
 export type Cadence = "weekly" | "monthly" | "yearly";
 export type Recurrence = "none" | Cadence;
 
-export type Profile = { id: string; display_name: string | null; currency: string; language?: Lang };
+export type Profile = { id: string; display_name: string | null; currency: string; language?: Lang; created_at?: string; premium_until?: string | null };
 export type Account = { id: string; name: string; account_type: AccountType; opening_balance: number; currency: string; created_at?: string };
 export type Category = { id: string; name: string; kind: Kind; icon: string; created_at?: string };
 export type Tx = { id: string; title: string; amount: number; kind: Kind; occurred_at: string; note: string | null; account_id: string; category_id: string; created_at?: string };
